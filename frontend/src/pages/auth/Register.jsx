@@ -35,6 +35,7 @@ export default function Register() {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
+  const [sending, setSending] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -43,13 +44,15 @@ export default function Register() {
     setFormError("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const found = validate(form);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
-    const result = register(form);
+    setSending(true);
+    const result = await register(form);
+    setSending(false);
     if (!result.ok) {
       setFormError(result.error);
       return;
@@ -84,7 +87,9 @@ export default function Register() {
           <p role="alert" className="rounded-lg bg-bad-bg px-3 py-2 text-sm text-bad-text">{formError}</p>
         )}
 
-        <button type="submit" className="btn-primary w-full">Crear cuenta</button>
+        <button type="submit" className="btn-primary w-full" disabled={sending}>
+          {sending ? "Creando cuenta…" : "Crear cuenta"}
+        </button>
       </form>
     </AuthCard>
   );

@@ -12,19 +12,22 @@ export default function Login() {
 
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false); // deshabilita el botón mientras espera a la API
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
     setError("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.email || !form.password) {
       setError("Ingresá tu email y tu contraseña.");
       return;
     }
-    const result = login(form.email, form.password);
+    setSending(true);
+    const result = await login(form.email, form.password);
+    setSending(false);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -62,7 +65,9 @@ export default function Login() {
           </p>
         )}
 
-        <button type="submit" className="btn-primary w-full">Ingresar</button>
+        <button type="submit" className="btn-primary w-full" disabled={sending}>
+          {sending ? "Ingresando…" : "Ingresar"}
+        </button>
       </form>
     </AuthCard>
   );

@@ -6,14 +6,17 @@ import { ROLES, ROLE_LABELS } from "../../data/constants";
 import { formatDate } from "../../utils/dates";
 import PageHeader from "../../components/ui/PageHeader";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import Modal from "../../components/ui/Modal";
+import AdminForm from "../../components/admin/AdminForm";
 
 export default function AdminUsers() {
-  const { user: me, users, updateUserRole, deleteUser, countActiveReservations } = useAuth();
+  const { user: me, users, createAdmin, deleteUser, countActiveReservations } = useAuth();
   const { getReservationsByUser } = useData();
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("todos");
   const [toDelete, setToDelete] = useState(null);
+  const [creating, setCreating] = useState(false); // ¿está abierto el modal de nuevo admin?
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -29,14 +32,18 @@ export default function AdminUsers() {
     guests: users.filter((u) => u.role === ROLES.GUEST).length,
   };
 
-  const handleRoleChange = (target, role) => {
-    const result = updateUserRole(target.id, role);
-    if (result.ok) toast.success(`${target.name} ahora es ${ROLE_LABELS[role].toLowerCase()}.`);
-    else toast.error(result.error);
+  // AdminForm muestra el error si result.ok es false; si sale bien, cerramos el modal
+  const handleCreateAdmin = async (datos) => {
+    const result = await createAdmin(datos);
+    if (result.ok) {
+      toast.success(`Se creó la cuenta de recepción de ${result.data.name}.`);
+      setCreating(false);
+    }
+    return result;
   };
 
-  const handleDelete = () => {
-    const result = deleteUser(toDelete.id);
+  const handleDelete = async () => {
+    const result = await deleteUser(toDelete.id);
     if (result.ok) toast.success(`Se eliminó la cuenta de ${toDelete.name}.`);
     else toast.error(result.error);
     setToDelete(null);
@@ -47,7 +54,14 @@ export default function AdminUsers() {
       <PageHeader
         title="Usuarios"
         subtitle={`${totals.all} cuentas · ${totals.admins} de recepción · ${totals.guests} huéspedes`}
-      />
+      >
+        <button
+          onClick={() => setCreating(true)}
+          className="rounded-full px-4 py-1.5 text-sm transition-colors bg-primary text-white hover:opacity-80"
+        >
+          + Nuevo administrador
+        </button>
+      </PageHeader>
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row">
         <input
@@ -97,16 +111,11 @@ export default function AdminUsers() {
                     {active > 0 && <span className="ml-1 text-xs text-warn-text">({active} activas)</span>}
                   </td>
                   <td className="px-6 py-5">
-                    <select
-                      className="input w-auto py-1.5"
-                      value={u.role}
-                      disabled={isMe}
-                      onChange={(e) => handleRoleChange(u, e.target.value)}
-                      aria-label={`Rol de ${u.name}`}
+                    <span
+                      className={`badge ${u.role === ROLES.ADMIN ? "bg-primary text-white" : "bg-line text-muted"}`}
                     >
-                      <option value={ROLES.GUEST}>{ROLE_LABELS[ROLES.GUEST]}</option>
-                      <option value={ROLES.ADMIN}>{ROLE_LABELS[ROLES.ADMIN]}</option>
-                    </select>
+                      {ROLE_LABELS[u.role]}
+                    </span>
                   </td>
                   <td className="px-6 py-5 text-right">
                     <button
@@ -130,6 +139,12 @@ export default function AdminUsers() {
           </tbody>
         </table>
       </div>
+
+      {creating && (
+        <Modal title="Nuevo administrador" onClose={() => setCreating(false)}>
+          <AdminForm onGuardar={handleCreateAdmin} onCancelar={() => setCreating(false)} />
+        </Modal>
+      )}
 
       <ConfirmDialog
         open={Boolean(toDelete)}

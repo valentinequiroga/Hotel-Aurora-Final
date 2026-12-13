@@ -1,8 +1,16 @@
-// Logotipo: la palabra "Aurora" en Playfair Display, como en la guía de estilo
-export default function Logo({ light = false, size = "text-2xl" }) {
+// Encabezado de las páginas del panel: título, subtítulo opcional y, a la derecha,
+// lo que se pase como children (por ejemplo, un botón "+ Nuevo").
+export default function PageHeader({ title, subtitle, children }) {
   return (
-    <span className={`font-display ${size} font-medium tracking-tight ${light ? "text-white" : "text-primary"}`}>
-      Aurora
-    </span>
+    <div className="mb-6">
+      <span className="accent-rule" aria-hidden="true" />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-4xl md:text-5xl pb-3">{title}</h1>
+          {subtitle && <p className="text-muted">{subtitle}</p>}
+        </div>
+        {children}
+      </div>
+    </div>
   );
 }
