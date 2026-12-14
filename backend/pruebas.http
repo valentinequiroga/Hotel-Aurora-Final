@@ -35,3 +35,12 @@ Authorization: Bearer {{login.response.body.token}}
 {
   "pricePerNight": 75000
 }
+
+
+### Borrar habitación sin reservas (admin) → tiene que funcionar
+DELETE http://localhost:3000/rooms/r-305
+Authorization: Bearer {{login.response.body.token}}
+
+### Borrar habitación con reservas (admin) → tiene que dar 409
+DELETE http://localhost:3000/rooms/r-104
+Authorization: Bearer {{login.response.body.token}}

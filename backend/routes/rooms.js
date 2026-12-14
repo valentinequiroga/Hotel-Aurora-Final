@@ -104,4 +104,25 @@ router.put("/:id", verificarToken, soloAdmin, async (req, res) => {
   res.json(formatearHabitacion(actualizada[0]));
 });
 
+// DELETE /rooms/:id → borrar una habitación (solo admin)
+router.delete("/:id", verificarToken, soloAdmin, async (req, res) => {
+  const { id } = req.params;
+
+  const [filas] = await db.query("SELECT id FROM rooms WHERE id = ?", [id]);
+  if (filas.length === 0) {
+    return res.status(404).json({ error: "Habitación no encontrada." });
+  }
+
+  // Si tiene reservas, no se puede borrar: se pierde el historial
+  const [reservas] = await db.query("SELECT id FROM reservations WHERE roomId = ?", [id]);
+  if (reservas.length > 0) {
+    return res.status(409).json({
+      error: "La habitación tiene reservas. En vez de borrarla, desactivala (active: false).",
+    });
+  }
+
+  await db.query("DELETE FROM rooms WHERE id = ?", [id]);
+  res.json({ mensaje: "Habitación eliminada." });
+});
+
 export default router;
