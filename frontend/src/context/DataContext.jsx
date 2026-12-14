@@ -4,14 +4,7 @@ import { STORAGE_KEYS } from "../data/constants";
 import { seedRooms, getSeedReservations } from "../data/seeds";
 import { api, TOKEN_KEY } from "../services/api";
 
-/*
-  DataContext: el "almacén" de habitaciones y reservas.
-  Acá solo se guardan los datos. La lógica de negocio va en cada parte:
-    - Persona B (huésped): disponibilidad, cálculo de precio, crear/cancelar reserva.
-    - Persona C (admin): ABM de habitaciones, cambio de estados, métricas.
-  Para modificar datos usen setRooms / setReservations con una función:
-    setReservations(prev => [...prev, nuevaReserva])
-*/
+
 
 const DataContext = createContext();
 

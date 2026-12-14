@@ -21,11 +21,6 @@ app.get("/", (req, res) => {    // req: el pedido que llega · res: la respuesta
   res.json({ mensaje: "API Hotel Aurora funcionando" });
 });
 
-// Ventanilla de prueba: ¿llega a la base?
-app.get("/test-db", async (req, res) => {
-  const [rows] = await db.query("SELECT * FROM rooms");  // rows: las filas que devuelve MySQL
-  res.json(rows);
-});
 
 // Rutas de la API: cada archivo maneja todo lo que empieza con ese prefijo
 app.use("/auth", authRoutes);   // /auth/register, /auth/login, /auth/me
