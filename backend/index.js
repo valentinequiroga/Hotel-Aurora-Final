@@ -4,6 +4,7 @@ import cors from "cors";
 import db from "./db.js";
 import authRoutes from "./routes/auth.js";
 import usersRoutes from "./routes/users.js";
+import roomsRoutes from "./routes/rooms.js";
 
 if (!process.env.JWT_SECRET) {
   console.error("Falta JWT_SECRET en el .env (mirá .env.example)");
@@ -29,7 +30,8 @@ app.get("/test-db", async (req, res) => {
 // Rutas de la API: cada archivo maneja todo lo que empieza con ese prefijo
 app.use("/auth", authRoutes);   // /auth/register, /auth/login, /auth/me
 app.use("/users", usersRoutes); // /users (solo admin)
-// B y C agregan acá: app.use("/rooms", roomsRoutes) y app.use("/reservations", reservationsRoutes)
+app.use("/rooms", roomsRoutes); // /rooms, /rooms/:id (B)
+//C agrega acá:  app.use("/reservations", reservationsRoutes)
 
 // Si alguna ruta falla (por ejemplo, se cae MySQL), Express 5 manda el error acá
 app.use((err, req, res, next) => {
