@@ -1,5 +1,6 @@
 import { Router } from "express";
 import db from "../db.js";
+import { verificarToken, soloAdmin } from "../middleware/auth.js";
 
 const router = Router();   // router: un "mini servidor" solo para las rutas de habitaciones
 
@@ -30,6 +31,38 @@ router.get("/:id", async (req, res) => {
   }
 
   res.json(formatearHabitacion(filas[0]));      // filas[0]: la única que encontró
+});
+
+// POST /rooms → crear una habitación (solo admin)
+router.post("/", verificarToken, soloAdmin, async (req, res) => {
+  const { number, name, type, capacity, beds, pricePerNight, size, active, description, amenities, image } = req.body;
+
+  // Datos obligatorios
+  if (!number || !name || !type || !capacity || !pricePerNight) {
+    return res.status(400).json({ error: "Faltan datos: número, nombre, tipo, capacidad y precio son obligatorios." });
+  }
+
+  // No puede haber dos habitaciones con el mismo número
+  const [existentes] = await db.query("SELECT id FROM rooms WHERE number = ?", [number]);
+  if (existentes.length > 0) {
+    return res.status(409).json({ error: `Ya existe la habitación ${number}.` });
+  }
+
+  const id = `r-${number}`;   // mismo formato que el seed: la 101 es "r-101"
+
+  await db.query(
+    `INSERT INTO rooms (id, number, name, type, capacity, beds, pricePerNight, size, active, description, amenities, image)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id, String(number), name, type, capacity,
+      beds ?? "", pricePerNight, size ?? null, active ?? true,
+      description ?? "", JSON.stringify(amenities ?? []), image ?? "",
+    ]
+  );
+
+  // Devolvemos la habitación recién creada, ya formateada
+  const [filas] = await db.query("SELECT * FROM rooms WHERE id = ?", [id]);
+  res.status(201).json(formatearHabitacion(filas[0]));
 });
 
 export default router;

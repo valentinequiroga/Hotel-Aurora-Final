@@ -1,0 +1,9 @@
+### Login como admin
+# @name login
+POST http://localhost:3000/auth/login
+Content-Type: application/json
+
+{
+  "email": "recepcion@aurora.com",
+  "password": "admin123"
+}
