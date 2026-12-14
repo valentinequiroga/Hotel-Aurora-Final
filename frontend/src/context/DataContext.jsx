@@ -1,7 +1,8 @@
 import { createContext, useContext } from "react";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { STORAGE_KEYS } from "../data/constants";
-import { seedRooms, getSeedReservations, seedUsers } from "../data/seeds";
+import { seedRooms, getSeedReservations } from "../data/seeds";
+import { TOKEN_KEY } from "../services/api";
 
 /*
   DataContext: el "almacén" de habitaciones y reservas.
@@ -30,8 +31,7 @@ export function DataProvider({ children }) {
   const resetDemoData = () => {
     setRooms(seedRooms);
     setReservations(getSeedReservations());
-    localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(seedUsers));
-    localStorage.removeItem(STORAGE_KEYS.SESSION);
+    localStorage.removeItem(TOKEN_KEY); // cierra la sesión (los usuarios ahora viven en la base)
     window.location.assign("/");
   };
 

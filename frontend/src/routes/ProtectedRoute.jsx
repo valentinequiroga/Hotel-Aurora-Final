@@ -11,8 +11,11 @@ import { useAuth } from "../context/AuthContext";
  * - Con sesión pero sin el rol: lo devuelve al inicio.
  */
 export default function ProtectedRoute({ role }) {
-  const { isLoggedIn, user } = useAuth();
+  const { isLoggedIn, user, loading } = useAuth();
   const location = useLocation();
+
+  // Mientras la API confirma el token guardado, no mostramos nada (si no, nos mandaría al login)
+  if (loading) return null;
 
   if (!isLoggedIn) {
     return <Navigate to="/login" replace state={{ from: location }} />;
@@ -31,8 +34,10 @@ export default function ProtectedRoute({ role }) {
  * vuelve a la página protegida que se quería ver o, si no, al inicio según el rol.
  */
 export function GuestOnlyRoute() {
-  const { isLoggedIn, isAdmin } = useAuth();
+  const { isLoggedIn, isAdmin, loading } = useAuth();
   const location = useLocation();
+
+  if (loading) return null;
 
   if (isLoggedIn) {
     const from = location.state?.from?.pathname;

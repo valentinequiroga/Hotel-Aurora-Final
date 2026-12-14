@@ -1,132 +1,128 @@
-import { createContext, useContext } from "react";
-import { useLocalStorage } from "../hooks/useLocalStorage";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useData } from "./DataContext";
-import { ACTIVE_STATUSES, ROLES, STORAGE_KEYS } from "../data/constants";
-import { seedUsers } from "../data/seeds";
-import { generateId, isValidEmail } from "../utils/format";
-import { todayISO } from "../utils/dates";
+import { ACTIVE_STATUSES, ROLES } from "../data/constants";
+import { api, TOKEN_KEY } from "../services/api";
 
 
 /*
-  AuthContext: usuarios, sesión y roles.
+  AuthContext: sesión, roles y usuarios, todo contra la API.
 
   En cualquier componente:
     const { user, isLoggedIn, isAdmin, login, logout } = useAuth();
 
-  Todas las funciones que pueden fallar devuelven { ok: true } o { ok: false, error: "mensaje" }
-  para que la pantalla muestre el error con un toast o debajo del formulario.
+  login, register, createAdmin y deleteUser son async (esperan a la API):
+    const result = await login(email, password);
+  y devuelven { ok: true } o { ok: false, error: "mensaje" }, igual que antes.
+
+  La sesión es el token que devuelve la API, guardado en localStorage.
+  api.js lo lee de ahí y lo manda en cada pedido.
 */
 
 const AuthContext = createContext();
 
-// Nunca exponemos la contraseña fuera del contexto
-const withoutPassword = ({ password: _password, ...rest }) => rest;
+const saveToken = (token) => {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+};
 
 export function AuthProvider({ children }) {
   const { reservations } = useData();
-  const [users, setUsers] = useLocalStorage(STORAGE_KEYS.USERS, seedUsers);
-  // En la sesión guardamos solo el id: así, si el admin cambia el rol o borra
-  // la cuenta, el cambio se refleja enseguida para ese usuario.
-  const [sessionUserId, setSessionUserId] = useLocalStorage(STORAGE_KEYS.SESSION, null);
 
-  const storedUser = users.find((u) => u.id === sessionUserId);
-  const user = storedUser ? withoutPassword(storedUser) : null;
+  const [user, setUser] = useState(null);
+  // Si hay un token guardado, arrancamos "cargando" hasta que la API confirme quién es
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem(TOKEN_KEY)));
+  const [users, setUsers] = useState([]); // lista para el admin (sin contraseñas)
+
   const isLoggedIn = Boolean(user);
   const isAdmin = user?.role === ROLES.ADMIN;
 
-  const findByEmail = (email) =>
-    users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+  // Al abrir o recargar la página: si hay token, le preguntamos a la API de quién es.
+  // Si venció o la cuenta ya no existe, cerramos la sesión.
+  useEffect(() => {
+    if (!localStorage.getItem(TOKEN_KEY)) return;
+    api("/auth/me").then((result) => {
+      if (result.ok) setUser(result.data);
+      else saveToken(null);
+      setLoading(false);
+    });
+  }, []);
 
-  const login = (email, password) => {
-    const found = findByEmail(email);
-    if (!found || found.password !== password) {
-      return { ok: false, error: "El email o la contraseña no son correctos." };
-    }
-    setSessionUserId(found.id);
-    return { ok: true, user: withoutPassword(found) };
+  const startSession = ({ token, user: loggedUser }) => {
+    saveToken(token); // se guarda ya mismo, para que el próximo pedido lo lleve
+    setUser(loggedUser);
   };
 
-  const logout = () => setSessionUserId(null);
+  const login = async (email, password) => {
+    const result = await api("/auth/login", { method: "POST", body: { email, password } });
+    if (!result.ok) return result;
+    startSession(result.data);
+    return { ok: true, user: result.data.user };
+  };
 
-  const register = ({ name, email, phone, password }) => {
-    if (!name.trim() || !email.trim() || !password) {
-      return { ok: false, error: "Completá nombre, email y contraseña." };
-    }
-    if (!isValidEmail(email)) return { ok: false, error: "El email no es válido." };
-    if (password.length < 6) {
-      return { ok: false, error: "La contraseña debe tener al menos 6 caracteres." };
-    }
-    if (findByEmail(email)) return { ok: false, error: "Ya existe una cuenta con ese email." };
+  const register = async ({ name, email, phone, password }) => {
+    const result = await api("/auth/register", {
+      method: "POST",
+      body: { name, email, phone, password },
+    });
+    if (!result.ok) return result;
+    startSession(result.data);
+    return { ok: true, user: result.data.user };
+  };
 
-    const newUser = {
-      id: generateId("u"),
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      phone: phone.trim(),
-      password,
-      role: ROLES.GUEST, // las cuentas nuevas siempre son de huésped
-      createdAt: todayISO(),
-    };
-    setUsers((prev) => [...prev, newUser]);
-    setSessionUserId(newUser.id);
-    return { ok: true, user: withoutPassword(newUser) };
+  const logout = () => {
+    saveToken(null);
+    setUser(null);
+    setUsers([]);
   };
 
   // ---------- Gestión de usuarios (solo admin) ----------
 
-  const adminCount = users.filter((u) => u.role === ROLES.ADMIN).length;
+  const reloadUsers = useCallback(async () => {
+    const result = await api("/users");
+    if (result.ok) setUsers(result.data);
+    return result;
+  }, []);
+
+  // Cuando entra un admin, traemos la lista de usuarios
+  useEffect(() => {
+    if (isAdmin) reloadUsers();
+  }, [isAdmin, reloadUsers]);
 
   const countActiveReservations = (userId) =>
     reservations.filter((r) => r.userId === userId && ACTIVE_STATUSES.includes(r.status)).length;
 
-  const updateUserRole = (userId, role) => {
-    if (!isAdmin) return { ok: false, error: "No tenés permisos para esta acción." };
-    if (userId === user.id) return { ok: false, error: "No podés cambiar tu propio rol." };
-    const target = users.find((u) => u.id === userId);
-    if (!target) return { ok: false, error: "El usuario no existe." };
-    if (target.role === ROLES.ADMIN && role !== ROLES.ADMIN && adminCount <= 1) {
-      return { ok: false, error: "Tiene que quedar al menos un administrador." };
-    }
-    setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, role } : u)));
-    return { ok: true };
+  // Alta de un empleado de recepción: la cuenta se crea directamente como admin.
+  // (No hay cambio de rol: los huéspedes siempre son huéspedes.)
+  const createAdmin = async ({ name, email, phone, password }) => {
+    const result = await api("/users", { method: "POST", body: { name, email, phone, password } });
+    if (result.ok) setUsers((prev) => [...prev, result.data]);
+    return result;
   };
 
-  const deleteUser = (userId) => {
-    if (!isAdmin) return { ok: false, error: "No tenés permisos para esta acción." };
-    if (userId === user.id) return { ok: false, error: "No podés eliminar tu propia cuenta." };
-    const target = users.find((u) => u.id === userId);
-    if (!target) return { ok: false, error: "El usuario no existe." };
-    if (target.role === ROLES.ADMIN && adminCount <= 1) {
-      return { ok: false, error: "Tiene que quedar al menos un administrador." };
-    }
-    const active = countActiveReservations(userId);
-    if (active > 0) {
-      return {
-        ok: false,
-        error: `Tiene ${active} reserva(s) activa(s). Cancelalas o finalizalas antes de eliminar la cuenta.`,
-      };
-    }
-    setUsers((prev) => prev.filter((u) => u.id !== userId));
-    return { ok: true };
+  // Las reglas (no borrarse a uno mismo, sin reservas activas) las valida la API
+
+  const deleteUser = async (userId) => {
+    const result = await api(`/users/${userId}`, { method: "DELETE" });
+    if (result.ok) setUsers((prev) => prev.filter((u) => u.id !== userId));
+    return result;
   };
 
-  // Lista pública de usuarios (sin contraseñas) para tablas y para mostrar
-  // el nombre del huésped en las reservas
-  const publicUsers = users.map(withoutPassword);
-  const getUserById = (id) => publicUsers.find((u) => u.id === id);
+  const getUserById = (id) => users.find((u) => u.id === id);
 
   return (
     <AuthContext.Provider
       value={{
         user,
+        loading,
         isLoggedIn,
         isAdmin,
         login,
         logout,
         register,
-        users: publicUsers,
+        users,
+        reloadUsers,
         getUserById,
-        updateUserRole,
+        createAdmin,
         deleteUser,
         countActiveReservations,
       }}

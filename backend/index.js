@@ -1,6 +1,14 @@
+import "dotenv/config";          // primero que nada: carga el .env (DB_*, JWT_SECRET)
 import express from "express";
 import cors from "cors";
 import db from "./db.js";
+import authRoutes from "./routes/auth.js";
+import usersRoutes from "./routes/users.js";
+
+if (!process.env.JWT_SECRET) {
+  console.error("Falta JWT_SECRET en el .env (mirá .env.example)");
+  process.exit(1);
+}
 
 const app = express();          // app: el servidor. Todo lo que configuremos cuelga de acá
 
@@ -16,6 +24,17 @@ app.get("/", (req, res) => {    // req: el pedido que llega · res: la respuesta
 app.get("/test-db", async (req, res) => {
   const [rows] = await db.query("SELECT * FROM rooms");  // rows: las filas que devuelve MySQL
   res.json(rows);
+});
+
+// Rutas de la API: cada archivo maneja todo lo que empieza con ese prefijo
+app.use("/auth", authRoutes);   // /auth/register, /auth/login, /auth/me
+app.use("/users", usersRoutes); // /users (solo admin)
+// B y C agregan acá: app.use("/rooms", roomsRoutes) y app.use("/reservations", reservationsRoutes)
+
+// Si alguna ruta falla (por ejemplo, se cae MySQL), Express 5 manda el error acá
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: "Error interno del servidor." });
 });
 
 const PORT = 3000;
