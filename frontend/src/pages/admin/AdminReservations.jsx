@@ -5,6 +5,7 @@ import { formatDate } from "../../utils/dates";
 import { formatCurrency } from "../../utils/format";
 import { toast } from "react-toastify";
 import { RESERVATION_STATUS, STATUS_META } from "../../data/constants";
+import { api } from "../../services/api";
 
 export default function AdminReservations() {
   const { reservations, setReservations, getRoomById } = useData();
@@ -14,16 +15,22 @@ export default function AdminReservations() {
     filter === "todas"
       ? reservations
       : reservations.filter((res) => res.status === filter);
-  const cambiarEstadoDeReserva = (idDeLaReserva, nuevoEstado) => {   // los dos los llena el botón
-    setReservations((listaActualDeReservas) =>                       // lo llena React
-      listaActualDeReservas.map((reservaActual) =>                   // lo llena .map
-        reservaActual.id === idDeLaReserva
-          ? { ...reservaActual, status: nuevoEstado }
-          : reservaActual
-      )
+
+  const cambiarEstadoDeReserva = async (idDeLaReserva, nuevoEstado) => {
+    const result = await api(`/reservations/${idDeLaReserva}/status`, {
+      method: "PATCH",
+      body: { status: nuevoEstado },
+    });
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    setReservations((lista) =>
+      lista.map((reserva) => (reserva.id === idDeLaReserva ? result.data : reserva))
     );
-    toast.success(`Estado actualizado a "${nuevoEstado}"`);
+    toast.success(`Estado actualizado a "${STATUS_META[nuevoEstado].label}"`);
   };
+  
   const estadosPermitidosDesdeCadaEstado = {
     pendiente: ["confirmada", "cancelada"],
     confirmada: ["checkin", "cancelada"],

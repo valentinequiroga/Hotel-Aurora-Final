@@ -1,9 +1,8 @@
-import { createContext, useContext, useState, useEffect } from "react";
-import { useLocalStorage } from "../hooks/useLocalStorage";
-import { STORAGE_KEYS } from "../data/constants";
-import { seedRooms, getSeedReservations } from "../data/seeds";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
+import { ROLES } from "../data/constants";
+import { seedRooms } from "../data/seeds";
 import { api, TOKEN_KEY } from "../services/api";
-
 
 
 const DataContext = createContext();
@@ -22,21 +21,43 @@ export function DataProvider({ children }) {
   useEffect(() => {
     loadRooms();                                       // se ejecuta una vez, cuando arranca la app
   }, []);
-  const [reservations, setReservations] = useLocalStorage(
-    STORAGE_KEYS.RESERVATIONS,
-    getSeedReservations
-  );
+
+  const [reservations, setReservations] = useState([]);
+  const ultimoPedido = useRef(0);
+
+
+  const cargarReservas = useCallback(async (user) => {
+    const pedido = ++ultimoPedido.current;
+    let lista = [];
+
+    if (user?.role === ROLES.ADMIN) {
+      const todas = await api("/reservations");
+      if (todas.ok) lista = todas.data;
+      else toast.error(todas.error);
+    } else {
+      const ocupadas = await api("/reservations/busy");
+      if (!ocupadas.ok) toast.error(ocupadas.error);
+
+      const mias = user ? await api("/reservations/mine") : null;
+      if (mias && !mias.ok) toast.error(mias.error);
+
+      const propias = mias?.ok ? mias.data : [];
+      const idsPropios = new Set(propias.map((r) => r.id));
+      const ajenas = ocupadas.ok ? ocupadas.data.filter((r) => !idsPropios.has(r.id)) : [];
+      lista = [...propias, ...ajenas];
+    }
+
+    if (pedido === ultimoPedido.current) setReservations(lista);
+  }, []);
 
   const getRoomById = (id) => rooms.find((room) => room.id === id);
 
   const getReservationsByUser = (userId) =>
     reservations.filter((reservation) => reservation.userId === userId);
 
-  // Vuelve todo al estado inicial (útil para la demo del día de la entrega)
   const resetDemoData = () => {
     setRooms(seedRooms);
-    setReservations(getSeedReservations());
-    localStorage.removeItem(TOKEN_KEY); // cierra la sesión (los usuarios ahora viven en la base)
+    localStorage.removeItem(TOKEN_KEY);
     window.location.assign("/");
   };
 
@@ -49,6 +70,7 @@ export function DataProvider({ children }) {
         loadRooms,
         reservations,
         setReservations,
+        cargarReservas,
         getRoomById,
         getReservationsByUser,
         resetDemoData,
