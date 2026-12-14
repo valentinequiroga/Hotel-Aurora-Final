@@ -65,4 +65,43 @@ router.post("/", verificarToken, soloAdmin, async (req, res) => {
   res.status(201).json(formatearHabitacion(filas[0]));
 });
 
+// PUT /rooms/:id → editar una habitación (solo admin)
+router.put("/:id", verificarToken, soloAdmin, async (req, res) => {
+  const { id } = req.params;
+
+  const [filas] = await db.query("SELECT * FROM rooms WHERE id = ?", [id]);
+  if (filas.length === 0) {
+    return res.status(404).json({ error: "Habitación no encontrada." });
+  }
+
+  const actual = formatearHabitacion(filas[0]);
+  const nueva = { ...actual, ...req.body, id };   // lo que no vino queda igual · el id no se cambia
+
+  // Si cambió el número, que no lo tenga otra habitación
+  if (String(nueva.number) !== actual.number) {
+    const [repetidas] = await db.query(
+      "SELECT id FROM rooms WHERE number = ? AND id <> ?",
+      [nueva.number, id]
+    );
+    if (repetidas.length > 0) {
+      return res.status(409).json({ error: `Ya existe la habitación ${nueva.number}.` });
+    }
+  }
+
+  await db.query(
+    `UPDATE rooms
+     SET number = ?, name = ?, type = ?, capacity = ?, beds = ?, pricePerNight = ?,
+         size = ?, active = ?, description = ?, amenities = ?, image = ?
+     WHERE id = ?`,
+    [
+      String(nueva.number), nueva.name, nueva.type, nueva.capacity, nueva.beds,
+      nueva.pricePerNight, nueva.size, nueva.active, nueva.description,
+      JSON.stringify(nueva.amenities ?? []), nueva.image ?? "", id,
+    ]
+  );
+
+  const [actualizada] = await db.query("SELECT * FROM rooms WHERE id = ?", [id]);
+  res.json(formatearHabitacion(actualizada[0]));
+});
+
 export default router;
