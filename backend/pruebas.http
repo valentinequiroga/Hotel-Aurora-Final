@@ -7,3 +7,31 @@ Content-Type: application/json
   "email": "recepcion@aurora.com",
   "password": "admin123"
 }
+
+
+### Crear habitación (admin)
+POST http://localhost:3000/rooms
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "number": "305",
+  "name": "Doble Vista Lago",
+  "type": "Doble",
+  "capacity": 2,
+  "beds": "1 cama queen",
+  "pricePerNight": 72000,
+  "size": 21,
+  "description": "Doble en planta alta con vista al lago.",
+  "amenities": ["Wi-Fi", "Calefacción", "Vista al lago"]
+}
+
+
+### Editar habitación (admin): solo cambia el precio
+PUT http://localhost:3000/rooms/r-305
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "pricePerNight": 75000
+}
