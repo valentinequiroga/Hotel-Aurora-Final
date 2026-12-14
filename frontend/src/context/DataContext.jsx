@@ -1,37 +1,51 @@
-import { createContext, useContext } from "react";
+import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import { useLocalStorage } from "../hooks/useLocalStorage";
-import { STORAGE_KEYS } from "../data/constants";
-import { seedRooms, getSeedReservations } from "../data/seeds";
-import { TOKEN_KEY } from "../services/api";
+import { ROLES, STORAGE_KEYS } from "../data/constants";
+import { seedRooms } from "../data/seeds";
+import { api, TOKEN_KEY } from "../services/api";
 
-/*
-  DataContext: el "almacén" de habitaciones y reservas.
-  Acá solo se guardan los datos. La lógica de negocio va en cada parte:
-    - Persona B (huésped): disponibilidad, cálculo de precio, crear/cancelar reserva.
-    - Persona C (admin): ABM de habitaciones, cambio de estados, métricas.
-  Para modificar datos usen setRooms / setReservations con una función:
-    setReservations(prev => [...prev, nuevaReserva])
-*/
 
 const DataContext = createContext();
 
 export function DataProvider({ children }) {
   const [rooms, setRooms] = useLocalStorage(STORAGE_KEYS.ROOMS, seedRooms);
-  const [reservations, setReservations] = useLocalStorage(
-    STORAGE_KEYS.RESERVATIONS,
-    getSeedReservations
-  );
+  const [reservations, setReservations] = useState([]);
+  const ultimoPedido = useRef(0);
+
+
+  const cargarReservas = useCallback(async (user) => {
+    const pedido = ++ultimoPedido.current;
+    let lista = [];
+
+    if (user?.role === ROLES.ADMIN) {
+      const todas = await api("/reservations");
+      if (todas.ok) lista = todas.data;
+      else toast.error(todas.error);
+    } else {
+      const ocupadas = await api("/reservations/busy");
+      if (!ocupadas.ok) toast.error(ocupadas.error);
+
+      const mias = user ? await api("/reservations/mine") : null;
+      if (mias && !mias.ok) toast.error(mias.error);
+
+      const propias = mias?.ok ? mias.data : [];
+      const idsPropios = new Set(propias.map((r) => r.id));
+      const ajenas = ocupadas.ok ? ocupadas.data.filter((r) => !idsPropios.has(r.id)) : [];
+      lista = [...propias, ...ajenas];
+    }
+
+    if (pedido === ultimoPedido.current) setReservations(lista);
+  }, []);
 
   const getRoomById = (id) => rooms.find((room) => room.id === id);
 
   const getReservationsByUser = (userId) =>
     reservations.filter((reservation) => reservation.userId === userId);
 
-  // Vuelve todo al estado inicial (útil para la demo del día de la entrega)
   const resetDemoData = () => {
     setRooms(seedRooms);
-    setReservations(getSeedReservations());
-    localStorage.removeItem(TOKEN_KEY); // cierra la sesión (los usuarios ahora viven en la base)
+    localStorage.removeItem(TOKEN_KEY);
     window.location.assign("/");
   };
 
@@ -42,6 +56,7 @@ export function DataProvider({ children }) {
         setRooms,
         reservations,
         setReservations,
+        cargarReservas,
         getRoomById,
         getReservationsByUser,
         resetDemoData,

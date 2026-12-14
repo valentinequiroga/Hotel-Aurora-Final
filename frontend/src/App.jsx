@@ -2,8 +2,8 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-import { DataProvider } from "./context/DataContext";
-import { AuthProvider } from "./context/AuthContext";
+import { DataProvider, useData } from "./context/DataContext";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import ProtectedRoute, { GuestOnlyRoute } from "./routes/ProtectedRoute";
 import { ROLES } from "./data/constants";
 
@@ -26,6 +26,16 @@ import Dashboard from "./pages/admin/Dashboard";
 import Occupancy from "./pages/admin/Occupancy";
 import AdminRooms from "./pages/admin/AdminRooms";
 import AdminReservations from "./pages/admin/AdminReservations";
+import { useEffect } from "react";
+
+function CargarReservas() {
+  const { user } = useAuth();
+  const { cargarReservas } = useData();
+  useEffect(() => {
+    cargarReservas(user);
+  }, [user, cargarReservas]);
+  return null;
+}
 
 export default function App() {
   return (
@@ -33,6 +43,7 @@ export default function App() {
     // para las reglas de borrado de usuarios
     <DataProvider>
       <AuthProvider>
+        <CargarReservas />
         <BrowserRouter>
           <Routes>
             <Route element={<MainLayout />}>

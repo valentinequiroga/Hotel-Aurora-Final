@@ -8,6 +8,7 @@ import { EXTRAS, RESERVATION_STATUS } from "../../data/constants";
 import { calculatePrice, isRoomAvailable, validateDates } from "../../utils/booking";
 import { addDays, formatDate, todayISO } from "../../utils/dates";
 import { formatCurrency, generateId } from "../../utils/format";
+import { api } from "../../services/api";
 
 export default function ReservationModal({ room, initial, onClose }) {
   const { user } = useAuth();
@@ -54,7 +55,7 @@ export default function ReservationModal({ room, initial, onClose }) {
   const price = datesCheck.ok ? calculatePrice(room, data.checkIn, data.checkOut, guests, extras) : null;
   const minCheckOut = data.checkIn ? addDays(data.checkIn, 1) : addDays(todayISO(), 1);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!datesCheck.ok) {
       setError(datesCheck.error);
@@ -69,20 +70,16 @@ export default function ReservationModal({ room, initial, onClose }) {
       return;
     }
 
-    const newReservation = {
-      id: generateId("res"),
-      userId: user.id,
-      roomId: room.id,
-      checkIn: data.checkIn,
-      checkOut: data.checkOut,
-      guests,
-      extras,
-      total: price.total,
-      status: RESERVATION_STATUS.PENDING,
-      createdAt: todayISO(),
-    };
-    setReservations((prev) => [...prev, newReservation]);
-    setCreated(newReservation);
+    const result = await api("/reservations", {
+      method: "POST",
+      body: { roomId: room.id, checkIn: data.checkIn, checkOut: data.checkOut, guests, extras },
+    });
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setReservations((prev) => [...prev, result.data]);
+    setCreated(result.data);
     toast.success("¡Reserva enviada! Recepción la va a confirmar.");
   };
 
