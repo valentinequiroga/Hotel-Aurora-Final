@@ -28,12 +28,12 @@ Authorization: Bearer {{login.response.body.token}}
 
 
 ### Editar habitación (admin): solo cambia el precio
-PUT http://localhost:3000/rooms/r-305
+PUT http://localhost:3000/rooms/r-101
 Content-Type: application/json
 Authorization: Bearer {{login.response.body.token}}
 
 {
-  "pricePerNight": 75000
+  "pricePerNight": 42000
 }
 
 
