@@ -4,9 +4,10 @@ import { useState } from "react";
 import Modal from "../../components/ui/Modal";
 import RoomForm from "../../components/admin/RoomForm";
 import { Pencil } from "lucide-react";
+import { api } from "../../services/api";
 
 export default function AdminRooms() {
-  const { rooms, setRooms, reservations } = useData();
+  const { rooms, reservations, loadRooms } = useData();
   const [habitacionEditando, setHabitacionEditando] = useState(null);
 
   const habitacionVacia = {
@@ -24,15 +25,18 @@ export default function AdminRooms() {
   };
 
   //Funciones
-  const cambiarEstadoDeHabitacion = (idDeLaHabitacion) => {
-    setRooms((listaActualDeHabitaciones) =>
-      listaActualDeHabitaciones.map((habitacion) =>
-        habitacion.id === idDeLaHabitacion
-          ? { ...habitacion, active: !habitacion.active }
-          : habitacion
-      )
-    );
-  }
+  const cambiarEstadoDeHabitacion = async (idDeLaHabitacion) => {
+    const habitacion = rooms.find((h) => h.id === idDeLaHabitacion);   // la que se tocó
+
+    const resultado = await api(`/rooms/${idDeLaHabitacion}`, {
+      method: "PUT",
+      body: { active: !habitacion.active },     // solo mandamos lo que cambia
+    });
+
+    if (!resultado.ok) return alert(resultado.error);   // si falló, mostramos el mensaje de la API
+
+    loadRooms();                                 // pedimos la lista actualizada
+  };
 
   const tieneReservasActivas = (idDeLaHabitacion) =>
     reservations.some(
