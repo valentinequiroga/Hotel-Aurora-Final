@@ -44,3 +44,39 @@ Authorization: Bearer {{login.response.body.token}}
 ### Borrar habitación con reservas (admin) → tiene que dar 409
 DELETE http://localhost:3000/rooms/r-104
 Authorization: Bearer {{login.response.body.token}}
+
+
+### Login como huésped
+# @name loginHuesped
+POST http://localhost:3000/auth/login
+Content-Type: application/json
+
+{
+  "email": "lucia@mail.com",
+  "password": "lucia123"
+}
+
+### Huésped intenta crear habitación → tiene que dar 403
+POST http://localhost:3000/rooms
+Content-Type: application/json
+Authorization: Bearer {{loginHuesped.response.body.token}}
+
+{
+  "number": "306",
+  "name": "Prueba",
+  "type": "Doble",
+  "capacity": 2,
+  "pricePerNight": 50000
+}
+
+### Sin token → tiene que dar 401
+POST http://localhost:3000/rooms
+Content-Type: application/json
+
+{
+  "number": "307",
+  "name": "Prueba",
+  "type": "Doble",
+  "capacity": 2,
+  "pricePerNight": 50000
+}
