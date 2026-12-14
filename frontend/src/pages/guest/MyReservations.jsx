@@ -8,6 +8,7 @@ import { canGuestCancel } from "../../utils/booking";
 import { formatDate } from "../../utils/dates";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import ReservationCard from "../../components/guest/ReservationCard";
+import { api } from "../../services/api"
 
 export default function MyReservations() {
   const { user } = useAuth();
@@ -25,17 +26,14 @@ export default function MyReservations() {
 
   const roomToCancel = toCancel ? getRoomById(toCancel.roomId) : null;
 
-  const handleConfirmCancel = () => {
-    const current = reservations.find((r) => r.id === toCancel.id);
-    if (!current || !canGuestCancel(current)) {
-      toast.error("Esta reserva ya no se puede cancelar.");
-      setToCancel(null);
-      return;
+  const handleConfirmCancel = async () => {
+    const result = await api(`/reservations/${toCancel.id}/cancel`, { method: "PATCH" });
+    if (result.ok) {
+      setReservations((prev) => prev.map((r) => (r.id === toCancel.id ? result.data : r)));
+      toast.success("Cancelaste tu reserva.");
+    } else {
+      toast.error(result.error);
     }
-    setReservations((prev) =>
-      prev.map((r) => (r.id === current.id ? { ...r, status: RESERVATION_STATUS.CANCELLED } : r))
-    );
-    toast.success("Cancelaste tu reserva.");
     setToCancel(null);
   };
 
