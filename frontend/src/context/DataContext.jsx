@@ -1,7 +1,6 @@
-import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { useLocalStorage } from "../hooks/useLocalStorage";
-import { ROLES, STORAGE_KEYS } from "../data/constants";
+import { ROLES } from "../data/constants";
 import { seedRooms } from "../data/seeds";
 import { api, TOKEN_KEY } from "../services/api";
 
@@ -9,7 +8,20 @@ import { api, TOKEN_KEY } from "../services/api";
 const DataContext = createContext();
 
 export function DataProvider({ children }) {
-  const [rooms, setRooms] = useLocalStorage(STORAGE_KEYS.ROOMS, seedRooms);
+  const [rooms, setRooms] = useState([]);              // arranca vacía hasta que responda la API
+  const [loadingRooms, setLoadingRooms] = useState(true);
+
+  // Pide las habitaciones a la API (GET /rooms)
+  const loadRooms = async () => {
+    const result = await api("/rooms");
+    if (result.ok) setRooms(result.data);
+    setLoadingRooms(false);
+  };
+
+  useEffect(() => {
+    loadRooms();                                       // se ejecuta una vez, cuando arranca la app
+  }, []);
+
   const [reservations, setReservations] = useState([]);
   const ultimoPedido = useRef(0);
 
@@ -54,6 +66,8 @@ export function DataProvider({ children }) {
       value={{
         rooms,
         setRooms,
+        loadingRooms,
+        loadRooms,
         reservations,
         setReservations,
         cargarReservas,

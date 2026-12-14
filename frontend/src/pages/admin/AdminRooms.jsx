@@ -4,9 +4,10 @@ import { useState } from "react";
 import Modal from "../../components/ui/Modal";
 import RoomForm from "../../components/admin/RoomForm";
 import { Pencil } from "lucide-react";
+import { api } from "../../services/api";
 
 export default function AdminRooms() {
-  const { rooms, setRooms, reservations } = useData();
+  const { rooms, loadRooms } = useData();
   const [habitacionEditando, setHabitacionEditando] = useState(null);
 
   const habitacionVacia = {
@@ -24,67 +25,55 @@ export default function AdminRooms() {
   };
 
   //Funciones
-  const cambiarEstadoDeHabitacion = (idDeLaHabitacion) => {
-    setRooms((listaActualDeHabitaciones) =>
-      listaActualDeHabitaciones.map((habitacion) =>
-        habitacion.id === idDeLaHabitacion
-          ? { ...habitacion, active: !habitacion.active }
-          : habitacion
-      )
-    );
-  }
+  const cambiarEstadoDeHabitacion = async (idDeLaHabitacion) => {
+    const habitacion = rooms.find((h) => h.id === idDeLaHabitacion);   // la que se tocó
 
-  const tieneReservasActivas = (idDeLaHabitacion) =>
-    reservations.some(
-      (res) =>
-        res.roomId === idDeLaHabitacion &&
-        res.status !== "cancelada" &&
-        res.status !== "finalizada"
-    );
+    const resultado = await api(`/rooms/${idDeLaHabitacion}`, {
+      method: "PUT",
+      body: { active: !habitacion.active },     // solo mandamos lo que cambia
+    });
 
-  const borrarHabitacion = (idDeLaHabitacion) => {
-    if (tieneReservasActivas(idDeLaHabitacion)) {
-      alert("No se puede eliminar: la habitación tiene reservas activas.");
-      return;                                  // corta acá, no borra
-    }
+    if (!resultado.ok) return alert(resultado.error);   // si falló, mostramos el mensaje de la API
 
-    setRooms((listaActualDeHabitaciones) =>
-      listaActualDeHabitaciones.filter(
-        (habitacion) => habitacion.id !== idDeLaHabitacion
-      )
-    );
+    loadRooms();
+    // pedimos la lista actualizada
   };
 
-  const guardarHabitacion = (habitacionEditada) => {
-    if (habitacionEditada.id) {
-      setRooms((listaActualDeHabitaciones) =>
-        listaActualDeHabitaciones.map((habitacion) =>
-          habitacion.id === habitacionEditada.id
-            ? {
-              ...habitacionEditada, pricePerNight: Number(habitacionEditada.pricePerNight), capacity: Number(habitacionEditada.capacity),
-              size: Number(habitacionEditada.size),
-              amenities: habitacionEditada.amenities
-                .map((comodidad) => comodidad.trim())
-                .filter((comodidad) => comodidad !== ""),
-            }
-            : habitacion
-        )
-      );
 
-    } else {
-      setRooms((listaActualDeHabitaciones) => [
-        ...listaActualDeHabitaciones,
-        {
-          ...habitacionEditada,
-          pricePerNight: Number(habitacionEditada.pricePerNight),
-          id: `room-${Date.now()}`,
-        },
-      ]);
-    }
+  const borrarHabitacion = async (idDeLaHabitacion) => {
+    if (!confirm("¿Seguro que querés eliminar esta habitación?")) return;   // pide confirmación
 
+    const resultado = await api(`/rooms/${idDeLaHabitacion}`, { method: "DELETE" });
+
+    if (!resultado.ok) return alert(resultado.error);   // ej: "La habitación tiene reservas..."
+
+    loadRooms();
+  };
+
+
+
+
+  const guardarHabitacion = async (habitacionEditada) => {
+    // Dejamos los datos prolijos antes de mandarlos
+    const datos = {
+      ...habitacionEditada,
+      pricePerNight: Number(habitacionEditada.pricePerNight),   // del formulario llegan como texto
+      capacity: Number(habitacionEditada.capacity),
+      size: Number(habitacionEditada.size),
+      amenities: habitacionEditada.amenities
+        .map((comodidad) => comodidad.trim())                    // saca espacios de más
+        .filter((comodidad) => comodidad !== ""),                // saca las vacías
+    };
+
+    const resultado = habitacionEditada.id
+      ? await api(`/rooms/${habitacionEditada.id}`, { method: "PUT", body: datos })   // editar
+      : await api("/rooms", { method: "POST", body: datos });                         // crear
+
+    if (!resultado.ok) return alert(resultado.error);   // ej: "Ya existe la habitación 101"
+
+    loadRooms();
     setHabitacionEditando(null);   // cierra el modal
   };
-
 
   return (
     <div>

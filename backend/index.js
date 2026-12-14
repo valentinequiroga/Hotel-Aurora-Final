@@ -4,6 +4,7 @@ import cors from "cors";
 import db from "./db.js";
 import authRoutes from "./routes/auth.js";
 import usersRoutes from "./routes/users.js";
+import roomsRoutes from "./routes/rooms.js";
 import reservationsRoutes from "./routes/reservations.js";
 
 if (!process.env.JWT_SECRET) {
@@ -21,16 +22,12 @@ app.get("/", (req, res) => {    // req: el pedido que llega · res: la respuesta
   res.json({ mensaje: "API Hotel Aurora funcionando" });
 });
 
-// Ventanilla de prueba: ¿llega a la base?
-app.get("/test-db", async (req, res) => {
-  const [rows] = await db.query("SELECT * FROM rooms");  // rows: las filas que devuelve MySQL
-  res.json(rows);
-});
 
 // Rutas de la API: cada archivo maneja todo lo que empieza con ese prefijo
 app.use("/auth", authRoutes);   // /auth/register, /auth/login, /auth/me
 app.use("/users", usersRoutes); // /users (solo admin)
-app.use("/reservations", reservationsRoutes); // /reservations (solo admin)
+app.use("/rooms", roomsRoutes); // /rooms, /rooms/:id
+app.use("/reservations", reservationsRoutes); // /reservations
 
 // Si alguna ruta falla (por ejemplo, se cae MySQL), Express 5 manda el error acá
 app.use((err, req, res, next) => {
